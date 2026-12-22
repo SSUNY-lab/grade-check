@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>학생 성적 조회 시스템</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        
+        /* Loading spinner animation */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .spinner {
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s ease-in-out infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="max-w-md w-full bg-white rounded-2xl shadow-xl overflow-hidden transform transition-all">
+        <!-- Header Section -->
+        <div class="bg-blue-600 px-6 py-8 text-center">
+            <div class="mx-auto w-16 h-16 bg-white rounded-full flex items-center justify-center mb-4 shadow-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path d="M12 14l9-5-9-5-9 5 9 5z" />
+                    <path d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.222" />
+                </svg>
+            </div>
+            <h1 class="text-2xl font-bold text-white mb-1">성적 조회 시스템</h1>
+            <p class="text-blue-100 text-sm">학번과 비밀번호를 입력하여 성적을 확인하세요.</p>
+        </div>
+
+        <div class="p-6 md:p-8">
+            <form id="gradeForm" class="space-y-6">
+                
+                <!-- Alert Box (Hidden by default) -->
+                <div id="alertBox" class="hidden rounded-lg p-4 text-sm font-medium text-center transition-all duration-300">
+                </div>
+
+                <div>
+                    <label for="studentId" class="block text-sm font-medium text-gray-700 mb-2">학번</label>
+                    <input type="text" id="studentId" name="studentId" required placeholder="예: 20260101"
+                        class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors">
+                </div>
+
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700 mb-2">비밀번호</label>
+                    <input type="password" id="password" name="password" required placeholder="비밀번호를 입력하세요"
+                        class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors">
+                </div>
+
+                <button type="submit" id="submitBtn"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-70 disabled:cursor-not-allowed">
+                    <span id="btnText">성적 조회하기</span>
+                </button>
+            </form>
+
+            <div id="resultSection" class="hidden mt-8 text-center animate-fade-in-up">
+                <div class="h-px w-full bg-gray-200 mb-6"></div>
+                <h2 class="text-lg font-bold text-gray-800 mb-4">조회된 성적 및 상세 내역</h2>
+                
+                <!-- 총점 및 학점 -->
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div class="bg-blue-50 rounded-xl p-4 border border-blue-100 shadow-inner flex flex-col justify-center items-center">
+                        <span class="text-xs font-semibold text-blue-500 uppercase tracking-wider mb-1">총점</span>
+                        <div>
+                            <span id="scoreDisplay" class="text-3xl font-extrabold text-blue-600 tracking-tight"></span>
+                            <span class="text-base text-blue-800 font-medium ml-0.5">점</span>
+                        </div>
+                    </div>
+                    <div class="bg-indigo-50 rounded-xl p-4 border border-indigo-100 shadow-inner flex flex-col justify-center items-center">
+                        <span class="text-xs font-semibold text-indigo-500 uppercase tracking-wider mb-1">최종 학점</span>
+                        <div>
+                            <span id="gradeDisplay" class="text-3xl font-extrabold text-indigo-600 tracking-tight"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 세부 평가 항목 (중간, 기말, 출석) -->
+                <div class="bg-gray-50 rounded-xl p-4 border border-gray-200 mb-4">
+                    <p class="text-xs font-semibold text-gray-500 mb-3 text-left">세부 평가 항목</p>
+                    <div class="grid grid-cols-3 gap-2 divide-x divide-gray-200">
+                        <div class="px-2">
+                            <span class="block text-xs text-gray-500 mb-1">중간고사</span>
+                            <span id="midtermDisplay" class="text-lg font-bold text-gray-800">-</span>
+                        </div>
+                        <div class="px-2">
+                            <span class="block text-xs text-gray-500 mb-1">기말고사</span>
+                            <span id="finalDisplay" class="text-lg font-bold text-gray-800">-</span>
+                        </div>
+                        <div class="px-2">
+                            <span class="block text-xs text-gray-500 mb-1">출석</span>
+                            <span id="attendanceDisplay" class="text-lg font-bold text-gray-800">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 선생님 코멘트 -->
+                <div id="commentBox" class="bg-amber-50/70 rounded-xl p-4 border border-amber-200/80 text-left mb-6">
+                    <div class="flex items-center gap-1.5 mb-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+                        </svg>
+                        <span class="text-xs font-bold text-amber-800">담당 교사 코멘트</span>
+                    </div>
+                    <p id="commentDisplay" class="text-sm text-gray-700 leading-relaxed whitespace-pre-line">등록된 코멘트가 없습니다.</p>
+                </div>
+
+                <!-- 성적 문의하기 섹션 -->
+                <div class="bg-white rounded-xl p-4 border border-gray-200 text-left shadow-sm mb-6">
+                    <h3 class="text-sm font-bold text-gray-800 mb-1 flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        성적 문의 및 이의신청
+                    </h3>
+                    <p class="text-xs text-gray-500 mb-3">점수나 출석에 궁금한 점이 있다면 아래에 내용을 남겨주세요.</p>
+                    
+                    <form id="inquiryForm" class="space-y-3">
+                        <textarea id="inquiryText" rows="3" required placeholder="예: 기말고사 3번 문항 채점 기준이 궁금합니다."
+                            class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors resize-none"></textarea>
+                        <button type="submit" id="inquirySubmitBtn"
+                            class="w-full bg-gray-800 hover:bg-gray-900 text-white text-sm font-semibold py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-2">
+                            <span>문의 내용 전송하기</span>
+                        </button>
+                    </form>
+                    <div id="inquiryStatus" class="hidden mt-3 p-3 rounded-lg text-xs font-medium text-center"></div>
+                </div>
+
+                <button id="resetBtn" class="text-sm text-gray-500 hover:text-gray-700 underline underline-offset-2">
+                    다른 학번으로 다시 조회하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Google Sheet 설정
+        const SHEET_ID = '1c3qy5yrd6j9YMf2TsXKCVcDMnyS_6x0tqxxOhiFdEPg'; 
+        const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`;
+
+        // 실시간 알림을 받기 위한 웹훅(Webhook) URL 설정
+        const NOTIFICATION_WEBHOOK_URL = 'https://discord.com/api/webhooks/1578655847649906750/NDYDragFJBFQZ5ZKuy-RA4Zrq2jit0a2uWIDJPXDt7p0g96bRxd_3AyQ_3YC8-2Rj3cD'; 
+
+        // DOM 요소
+        const form = document.getElementById('gradeForm');
+        const studentIdInput = document.getElementById('studentId');
+        const passwordInput = document.getElementById('password');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const alertBox = document.getElementById('alertBox');
+        const resultSection = document.getElementById('resultSection');
+        
+        // 결과 표시 요소
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const gradeDisplay = document.getElementById('gradeDisplay');
+        const midtermDisplay = document.getElementById('midtermDisplay');
+        const finalDisplay = document.getElementById('finalDisplay');
+        const attendanceDisplay = document.getElementById('attendanceDisplay');
+        const commentDisplay = document.getElementById('commentDisplay');
+        
+        // 문의하기 요소
+        const inquiryForm = document.getElementById('inquiryForm');
+        const inquiryText = document.getElementById('inquiryText');
+        const inquirySubmitBtn = document.getElementById('inquirySubmitBtn');
+        const inquiryStatus = document.getElementById('inquiryStatus');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // 현재 조회된 학생 정보 저장
+        let currentStudentInfo = { id: '', name: '', score: '', grade: '' };
+
+        // CSV 파싱 함수
+        function parseCSV(str) {
+            const arr = [];
+            let quote = false;
+            for (let row = 0, col = 0, c = 0; c < str.length; c++) {
+                let cc = str[c], nc = str[c+1];
+                arr[row] = arr[row] || [];
+                arr[row][col] = arr[row][col] || '';
+
+                if (cc == '"' && quote && nc == '"') { arr[row][col] += cc; ++c; continue; }
+                if (cc == '"') { quote = !quote; continue; }
+                if (cc == ',' && !quote) { ++col; continue; }
+                if (cc == '\r' && nc == '\n' && !quote) { ++row; col = 0; ++c; continue; }
+                if (cc == '\n' && !quote) { ++row; col = 0; continue; }
+                if (cc == '\r' && !quote) { ++row; col = 0; continue; }
+                
+                arr[row][col] += cc;
+            }
+            return arr;
+        }
+
+        // 알림 메시지 표시 함수
+        function showAlert(message, type) {
+            alertBox.textContent = message;
+            alertBox.classList.remove('hidden', 'bg-red-100', 'text-red-700', 'bg-green-100', 'text-green-700');
+            
+            if (type === 'error') {
+                alertBox.classList.add('bg-red-100', 'text-red-700');
+            } else if (type === 'success') {
+                alertBox.classList.add('bg-green-100', 'text-green-700');
+            }
+        }
+
+        // 버튼 상태 변경 함수
+        function setLoading(isLoading) {
+            if (isLoading) {
+                submitBtn.disabled = true;
+                btnText.innerHTML = '<div class="spinner"></div>데이터 확인 중...';
+            } else {
+                submitBtn.disabled = false;
+                btnText.textContent = '성적 조회하기';
+            }
+        }
+
+        // 폼 제출 이벤트 핸들러
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const targetId = studentIdInput.value.trim();
+            const targetPw = passwordInput.value.trim();
+
+            if (!targetId || !targetPw) {
+                showAlert('학번과 비밀번호를 모두 입력해주세요.', 'error');
+                return;
+            }
+
+            setLoading(true);
+            alertBox.classList.add('hidden');
+            resultSection.classList.add('hidden');
+
+            try {
+                const response = await fetch(CSV_URL);
+                if (!response.ok) {
+                    throw new Error('데이터를 불러오지 못했습니다. 시트 공유 설정을 확인해주세요.');
+                }
+                
+                const csvText = await response.text();
+                const data = parseCSV(csvText);
+
+                if (data.length < 2) {
+                    throw new Error('시트에 데이터가 없습니다.');
+                }
+
+                const headers = data[0].map(h => h.trim());
+                
+                let idCol = headers.findIndex(h => h.includes('학번') || h.includes('아이디'));
+                let nameCol = headers.findIndex(h => h.includes('이름') || h.includes('성명'));
+                let pwCol = headers.findIndex(h => h.includes('비밀') || h.includes('비번') || h.includes('패스워드'));
+                let midtermCol = headers.findIndex(h => h.includes('중간'));
+                let finalCol = headers.findIndex(h => h.includes('기말'));
+                let attendanceCol = headers.findIndex(h => h.includes('출석') || h.includes('출결'));
+                let scoreCol = headers.findIndex(h => h.includes('총점') || h.includes('점수') || h.includes('성적') || h.includes('결과'));
+                let gradeCol = headers.findIndex(h => h.includes('학점') || h.includes('등급'));
+                let commentCol = headers.findIndex(h => h.includes('코멘트') || h.includes('비고') || h.includes('의견') || h.includes('피드백'));
+
+                if (idCol === -1) idCol = 0;
+                if (nameCol === -1) nameCol = 1;
+                if (pwCol === -1) pwCol = 2;
+                if (scoreCol === -1) scoreCol = 3;
+                if (gradeCol === -1) gradeCol = 4;
+
+                let foundData = null;
+                let isIdFound = false;
+
+                for (let i = 1; i < data.length; i++) {
+                    const row = data[i];
+                    if (!row || row.length === 0 || !row[0]) continue;
+
+                    const rowId = row[idCol] ? row[idCol].trim() : '';
+                    const rowPw = row[pwCol] ? row[pwCol].trim() : '';
+                    
+                    if (rowId === targetId) {
+                        isIdFound = true;
+                        if (rowPw === targetPw) {
+                            foundData = {
+                                id: rowId,
+                                name: (nameCol !== -1 && row[nameCol]) ? row[nameCol].trim() : '',
+                                midterm: (midtermCol !== -1 && row[midtermCol]) ? row[midtermCol].trim() : '-',
+                                final: (finalCol !== -1 && row[finalCol]) ? row[finalCol].trim() : '-',
+                                attendance: (attendanceCol !== -1 && row[attendanceCol]) ? row[attendanceCol].trim() : '-',
+                                score: (scoreCol !== -1 && row[scoreCol]) ? row[scoreCol].trim() : '미입력',
+                                grade: (gradeCol !== -1 && row[gradeCol]) ? row[gradeCol].trim() : '-',
+                                comment: (commentCol !== -1 && row[commentCol]) ? row[commentCol].trim() : ''
+                            };
+                            break;
+                        }
+                    }
+                }
+
+                if (foundData !== null) {
+                    currentStudentInfo = foundData;
+                    
+                    scoreDisplay.textContent = foundData.score;
+                    gradeDisplay.textContent = foundData.grade;
+                    midtermDisplay.textContent = foundData.midterm !== '-' ? `${foundData.midterm}점` : '-';
+                    finalDisplay.textContent = foundData.final !== '-' ? `${foundData.final}점` : '-';
+                    attendanceDisplay.textContent = foundData.attendance !== '-' ? `${foundData.attendance}점` : '-';
+                    commentDisplay.textContent = foundData.comment || '등록된 코멘트가 없습니다.';
+
+                    inquiryText.value = '';
+                    inquiryStatus.classList.add('hidden');
+                    inquiryForm.classList.remove('hidden');
+
+                    form.classList.add('hidden');
+                    resultSection.classList.remove('hidden');
+                    
+                    confetti({
+                        particleCount: 100,
+                        spread: 70,
+                        origin: { y: 0.6 },
+                        colors: ['#2563eb', '#3b82f6', '#60a5fa', '#93c5fd', '#ffffff']
+                    });
+                } else if (isIdFound) {
+                    showAlert('비밀번호가 올바르지 않습니다.', 'error');
+                } else {
+                    showAlert('등록되지 않은 학번입니다.', 'error');
+                }
+
+            } catch (error) {
+                console.error(error);
+                showAlert('데이터를 불러오는 중 오류가 발생했습니다: ' + error.message, 'error');
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        // 성적 문의 전송 핸들러
+        inquiryForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = inquiryText.value.trim();
+            if (!message) return;
+
+            inquirySubmitBtn.disabled = true;
+            inquirySubmitBtn.textContent = '전송 중...';
+
+            const studentLabel = currentStudentInfo.name 
+                ? `${currentStudentInfo.id} (${currentStudentInfo.name})` 
+                : currentStudentInfo.id;
+
+            if (NOTIFICATION_WEBHOOK_URL) {
+                try {
+                    const payload = {
+                        content: `📢 **[새로운 성적 문의 접수]**\n• **학생:** ${studentLabel}\n• **조회 성적:** 총점 ${currentStudentInfo.score}점 (${currentStudentInfo.grade})\n• **문의 내용:** ${message}`,
+                        text: `📢 [새로운 성적 문의] 학생: ${studentLabel} / 성적: ${currentStudentInfo.score}점(${currentStudentInfo.grade}) / 내용: ${message}`,
+                        studentId: currentStudentInfo.id,
+                        studentName: currentStudentInfo.name,
+                        score: currentStudentInfo.score,
+                        grade: currentStudentInfo.grade,
+                        inquiry: message
+                    };
+
+                    await fetch(NOTIFICATION_WEBHOOK_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    inquiryForm.classList.add('hidden');
+                    inquiryStatus.textContent = '✅ 문의가 담당 교사에게 실시간으로 전달되었습니다!';
+                    inquiryStatus.className = 'mt-3 p-3 rounded-lg text-xs font-medium text-center bg-green-100 text-green-800';
+                    inquiryStatus.classList.remove('hidden');
+                } catch (err) {
+                    console.error('웹훅 전송 실패:', err);
+                    inquiryStatus.textContent = '⚠️ 전송 중 일시적인 오류가 발생했습니다. 다시 시도해주세요.';
+                    inquiryStatus.className = 'mt-3 p-3 rounded-lg text-xs font-medium text-center bg-red-100 text-red-700';
+                    inquiryStatus.classList.remove('hidden');
+                }
+            } else {
+                setTimeout(() => {
+                    inquiryForm.classList.add('hidden');
+                    inquiryStatus.textContent = '✅ 문의가 접수되었습니다. (알림 연동을 위해 코드에 웹훅 URL을 등록해 주세요)';
+                    inquiryStatus.className = 'mt-3 p-3 rounded-lg text-xs font-medium text-center bg-blue-100 text-blue-800';
+                    inquiryStatus.classList.remove('hidden');
+                }, 400);
+            }
+
+            inquirySubmitBtn.disabled = false;
+            inquirySubmitBtn.textContent = '문의 내용 전송하기';
+        });
+
+        resetBtn.addEventListener('click', () => {
+            studentIdInput.value = '';
+            passwordInput.value = '';
+            resultSection.classList.add('hidden');
+            form.classList.remove('hidden');
+            studentIdInput.focus();
+        });
+    </script>
+</body>
+</html>
